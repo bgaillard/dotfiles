@@ -1,8 +1,3 @@
-[settings]
-auto_update = true
-
-experimental = true
-
 [tools]
 
 # A fast, cross-platform, OpenGL terminal emulator
@@ -10,15 +5,20 @@ experimental = true
 # @see https://github.com/alacritty/alacritty
 "cargo:alacritty" = "latest"
 
-# Ansible is open-source technology that can perform virtually any IT task and remove complexity from workflows.
+# A dockerfile linter that actually has opinions.
 #
-# @see https://docs.ansible.com/
-"pipx:ansible" = "latest"
+# @see https://github.com/immanuwell/dockerfile-roast
+"cargo:dockerfile-roast" = "latest"
 
 # Ansible is open-source technology that can perform virtually any IT task and remove complexity from workflows.
 #
 # @see https://docs.ansible.com/
-"pipx:ansible-core" = "latest"
+# @see https://www.ansiblepilot.com/articles/ansible-vs-ansible-core-differences-guide
+"pipx:ansible-core" = {
+  version = "latest",
+  uvx_args = "--python 3.14 --with hvac",
+  pipx_args = "--python python3.14"
+}
 
 # Ansible Language Server
 #
@@ -309,14 +309,16 @@ lua = "latest"
 # Python
 #
 # @see https://www.python.org/
-"core:python" = {
-  version = "latest",
-  # If you need to update or upgrade one library execute the bellow command.
-  #
-  #     mise install python -f
-  #
-  postinstall = """
-python -m pip install --upgrade --user cryptography \
+"core:python" = [
+  {
+    version = "latest",
+
+    # If you need to update or upgrade one library execute the bellow command.
+    #
+    #     mise install python -f
+    #
+    postinstall = """
+python -m pip install --upgrade --user \
   cryptography \
   dbus-python \
   mkdocs-material \
@@ -324,7 +326,11 @@ python -m pip install --upgrade --user cryptography \
   pyopenssl \
   rply
 """
-}
+  },
+
+  # Ansible only supports Python 3.14, that's why we also need it
+  "3.14"
+]
 
 
 # rsync for cloud storage

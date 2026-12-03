@@ -3,5 +3,6 @@
 ansible
 Makefile
 README.md
+mise.toml
 p
 p.yml

@@ -102,8 +102,9 @@ fi
 echo "Checking last kDrive version..."
 if APP_IMAGE_URL=$(fetch_json "https://www.infomaniak.com/drive/latest" | jq -r '."linux-amd64".downloadurl') \
    && [ -n "${APP_IMAGE_URL}" ] && [ "${APP_IMAGE_URL}" != "null" ] ; then
-  VERSION=$(echo "${APP_IMAGE_URL}" | sed -E 's/^.*-([0-9\\.]*)-amd64.*$/\\1/')
-  CURRENT_VERSION=$(kDrive.AppImage 2>/dev/null --version | grep "kDrive version" | sed -E 's/^kDrive version (.*) \\(build (.*)\\)$/\\1.\\2/' || echo "0.0.0")
+  VERSION=$(printf '%s' "${APP_IMAGE_URL}" | sed -E 's/^.*-([0-9\\.]*)-amd64.*$/\\1/')
+  CURRENT_VERSION=$(kDrive.AppImage 2>/dev/null --version | sed -nE 's/^.*kDrive version[[:space:]]*([0-9.]*).*$/\\1/p' | head -n1)
+  [ -z "${CURRENT_VERSION}" ] && CURRENT_VERSION="0.0.0"
 
   if [ "${CURRENT_VERSION}" != "${VERSION}" ] ; then
     echo "Last kDrive version is '${CURRENT_VERSION}', installing new version '${VERSION}'..."
@@ -124,7 +125,8 @@ if DEB_URL=$(fetch_json "https://api.github.com/repos/ente/ente/releases" | jq -
    && [ -n "${DEB_URL}" ] ; then
   DEB_FILE="/tmp/$(basename "$DEB_URL")"
   DEB_VERSION=$(echo "${DEB_FILE}" | sed -E 's/.*v(.*)-.*$/\\1/')
-  DEB_CURRENT_VERSION=$(dpkg-query -s enteauth 2>/dev/null | grep "Version:" | awk -F ": " '{print $2}' || echo "0.0.0")
+  DEB_CURRENT_VERSION=$(dpkg-query -s enteauth 2>/dev/null | grep "Version:" | awk -F ": " '{print $2}')
+  [ -z "${DEB_CURRENT_VERSION}" ] && DEB_CURRENT_VERSION="0.0.0"
 
   if [ "${DEB_CURRENT_VERSION}" != "${DEB_VERSION}" ] ; then
     echo "Last Ente Auth version is '${DEB_CURRENT_VERSION}', installing new version '${DEB_VERSION}'..."
@@ -141,7 +143,8 @@ echo "Checking last Vivaldi version..."
 DEB_URL=$(curl -s https://vivaldi.com/fr/download/ | grep "amd64.deb" | sed -E 's/^.*(https:\\/\\/.*amd64\\.deb).*$/\\1/')
 DEB_FILE="/tmp/$(basename "$DEB_URL")"
 DEB_VERSION=$(echo "${DEB_FILE}" | sed -E 's/.*_(.*)_.*$/\\1/')
-DEB_CURRENT_VERSION=$(dpkg-query -s vivaldi-stable 2>/dev/null | grep "Version:" | awk -F ": " '{print $2}' || echo "0.0.0")
+DEB_CURRENT_VERSION=$(dpkg-query -s vivaldi-stable 2>/dev/null | grep "Version:" | awk -F ": " '{print $2}')
+[ -z "${DEB_CURRENT_VERSION}" ] && DEB_CURRENT_VERSION="0.0.0"
 
 if [ "${DEB_CURRENT_VERSION}" != "${DEB_VERSION}" ] ; then
   echo "Last Vivaldi version is '${DEB_CURRENT_VERSION}', installing new version '${DEB_VERSION}'..."
