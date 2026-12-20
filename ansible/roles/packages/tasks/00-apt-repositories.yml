@@ -1,2 +1,3 @@
 ---
-# Custom APT repositories are now configure with 'p-apt-repositories' (waiting for mise support)
+# Custom APT repositories are declared in ~/.config/mise/conf.d/01-bootstrap-apt.toml
+# under '[bootstrap.apt.sources]', and are applied by 'mise bootstrap' (run from 'p').

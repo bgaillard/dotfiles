@@ -9,8 +9,8 @@ if ! command -v mise &>/dev/null; then
     exit 1
 fi
 
-# Configure custom APT repositories
-./p-apt-repositories
+# Custom APT repositories are declared in ~/.config/mise/conf.d/01-bootstrap-apt.toml
+# (under '[bootstrap.apt.sources]') and are applied by 'mise bootstrap' below.
 
 # Bootstrap and update mise
 mise bootstrap --update --yes

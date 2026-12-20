@@ -1,5 +1,10 @@
+# This file is sorted depending the 'mise bootstrap' Run Order.
+#
+# @see https://mise.jdx.dev/bootstrap.html#how-it-runs
+
+
 ########################################################################################################################
-# Groups & Users
+# [bootstrap.groups]
 ########################################################################################################################
 [bootstrap.groups.baptiste]
 system = true
@@ -26,6 +31,143 @@ groups = [
   "video",
   ]
 
+
+########################################################################################################################
+# [bootstrap.apt]
+########################################################################################################################
+
+# apt repositories and PPAs that `apt:` packages install from.
+#
+# mise writes each source to /etc/apt/sources.list.d/mise-<name>.sources with the
+# signing key embedded inline, and refreshes the lists when a source changes.
+#
+# @see https://mise.jdx.dev/bootstrap/packages/apt.html#sources
+[bootstrap.apt.sources]
+
+# Bruno
+#
+# @see https://www.usebruno.com/downloads
+[bootstrap.apt.sources.bruno]
+uris = "http://debian.usebruno.com/"
+suites = "bruno"
+components = "stable"
+architectures = "amd64"
+key = "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x9FA6017ECABE0266"
+fingerprint = "E598 552E 09C9 9905 5FEF A715 9FA6 017E CABE 0266"
+
+# DBeaver
+#
+# @see https://dbeaver.io/download/
+[bootstrap.apt.sources.dbeaver]
+uris = "https://dbeaver.io/debs/dbeaver-ce"
+suites = "/"                 # flat repository: components default to none
+architectures = "amd64"
+key = "https://dbeaver.io/debs/dbeaver.gpg.key"
+fingerprint = "BDFB 19F6 8151 4B43 875D 16FA 132C 13A8 A330 F403"
+
+# Docker
+#
+# @see https://docs.docker.com/engine/install/debian/
+# 'suites' intentionally omitted: mise defaults to this machine's release codename
+# (trixie today), so no hardcode that would break after a Debian release upgrade.
+[bootstrap.apt.sources.docker]
+uris = "https://download.docker.com/linux/debian"
+components = "stable"
+architectures = "amd64"
+key = "https://download.docker.com/linux/debian/gpg"
+fingerprint = "9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88"
+
+# Grafana
+#
+# @see https://grafana.com/docs/grafana/latest/setup-grafana/installation/debian/
+[bootstrap.apt.sources.grafana]
+uris = "https://apt.grafana.com"
+suites = "stable"
+components = "main"
+architectures = "amd64"
+key = "https://apt.grafana.com/gpg.key"
+fingerprint = "B53A E77B ADB6 30A6 8304 6005 963F A277 1045 8545"
+
+# Mozilla
+#
+# @see https://support.mozilla.org/en-US/kb/install-firefox-linux
+[bootstrap.apt.sources.mozilla]
+uris = "https://packages.mozilla.org/apt"
+suites = "mozilla"
+components = "main"
+architectures = "amd64"
+key = "https://packages.mozilla.org/apt/repo-signing-key.gpg"
+fingerprint = "35BA A0B3 3E9E B396 F59C A838 C0BA 5CE6 DC63 15A3"
+
+# Spotify
+#
+# @see https://www.spotify.com/us/download/linux/
+[bootstrap.apt.sources.spotify]
+uris = "https://repository.spotify.com"
+suites = "stable"
+components = "non-free"
+architectures = "amd64"
+key = "https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.asc"
+fingerprint = "E109 6BCB FF6D 4187 96DE 7851 5384 CE82 BA52 C83A"
+
+# GitHub CLI
+#
+# @see https://github.com/cli/cli/blob/trunk/docs/install_linux.md
+[bootstrap.apt.sources.githubcli]
+uris = "https://cli.github.com/packages/"
+suites = "stable"
+components = "main"
+key = "https://cli.github.com/packages/githubcli-archive-keyring.gpg"
+fingerprint = [
+  "2C61 0620 1985 B60E 6C7A C873 23F3 D4EA 7571 6059",
+  "7F38 BBB5 9D06 4DBC B3D8 4D72 5612 B364 6231 3325",
+]   # both keys served by the key URL, so declare both
+
+# HashiCorp
+#
+# @see https://developer.hashicorp.com/terraform/downloads
+# 'suites' intentionally omitted: defaults to this machine's release codename (trixie),
+# consistent with the Docker source.
+[bootstrap.apt.sources.hashicorp]
+uris = "https://apt.releases.hashicorp.com/"
+components = "main"
+key = "https://apt.releases.hashicorp.com/gpg"
+fingerprint = "D55C 0D1A C78A 8D81 26CB 631C FC9C A96A CA02 6560"
+
+# Vivaldi
+#
+# @see https://help.vivaldi.com/desktop/install-update/install-debian-ubuntu/
+[bootstrap.apt.sources.vivaldi]
+uris = "https://repo.vivaldi.com/stable/deb/"
+suites = "stable"
+components = "main"
+architectures = "amd64"
+key = "https://repo.vivaldi.com/stable/linux_signing_key.pub"
+fingerprint = "8D1F A52A EF58 A09D 889D D422 1256 C347 16BD 9233"
+
+
+########################################################################################################################
+# [bootstrap.files]
+########################################################################################################################
+
+# Mozilla apt preferences: prefer packages from the Mozilla repository over Debian's
+#
+# @see https://support.mozilla.org/en-US/kb/install-firefox-linux
+[bootstrap.files."/etc/apt/preferences.d/mozilla"]
+content = """
+Package: *
+Pin: origin packages.mozilla.org
+Pin-Priority: 1000
+"""
+owner = "root"
+group = "root"
+mode = "0644"
+phase = "pre-packages"
+
+
+########################################################################################################################
+# [bootstrap.packages]
+########################################################################################################################
 
 [bootstrap.hooks.post-packages]
 run = """
