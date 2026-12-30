@@ -1,17 +1,56 @@
 #!/bin/bash
 
+# Thunderbird backup:
+#   - stop Thunderbird when it is running so the profile is consistent;
+#   - mirror the profile into the SMB backup directory with rsync;
+#   - restart Thunderbird afterward when it was running.
+#
+# The destination preserves the source layout below /srv/backups/thunderbird.
+# Restic on pi-3 backs up this directory to the off-site repository.
+
+set -euo pipefail
+
 BACKUPS_DIR="/srv/backups"
 BACKUP_DIR="${BACKUPS_DIR}/thunderbird"
+PROFILE_DIR="/home/baptiste/.thunderbird"
+THUNDERBIRD_WAS_RUNNING=0
+THUNDERBIRD_STOPPED=0
 
-# Stop Thunderbird before creating the backup
-# TODO
+thunderbird_running() {
+    pgrep -x thunderbird >/dev/null 2>&1 || pgrep -x thunderbird-bin >/dev/null 2>&1
+}
 
-# Create the final backup archive
-echo "Creating backup archive..."
-TIMESTAMP=$(date +'%Y-%m-%d_%Hh%M')
-mkdir -p "${BACKUP_DIR}"
-tar -czf "${BACKUP_DIR}/thunderbird-${TIMESTAMP}.tar.gz" -C "/home/baptiste" ".thunderbird"
+restart_thunderbird() {
+    if [ "${THUNDERBIRD_WAS_RUNNING}" -eq 1 ] && [ "${THUNDERBIRD_STOPPED}" -eq 1 ]; then
+        echo "Restarting Thunderbird..."
+        DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-${HOME}/.Xauthority}" \
+            nohup thunderbird >/dev/null 2>&1 &
+    fi
+}
+trap restart_thunderbird EXIT
 
-# Ensure we never have more than 7 snapshots
-echo "Keeping only last 7 backups..."
-find "${BACKUPS_DIR}" -type f -name "thunderbird-*.tar.gz" -printf '%T+ %p\n' | sort | head -n -7 | awk '{print $2}' | xargs -I {} rm {}
+if thunderbird_running; then
+    THUNDERBIRD_WAS_RUNNING=1
+    echo "Stopping Thunderbird..."
+    pkill -TERM -x thunderbird >/dev/null 2>&1 || true
+    pkill -TERM -x thunderbird-bin >/dev/null 2>&1 || true
+
+    for _ in {1..30}; do
+        if ! thunderbird_running; then
+            THUNDERBIRD_STOPPED=1
+            break
+        fi
+        sleep 1
+    done
+
+    if [ "${THUNDERBIRD_STOPPED}" -ne 1 ]; then
+        echo "ERROR: Thunderbird did not stop; aborting backup" >&2
+        exit 1
+    fi
+fi
+
+echo "Synchronizing the Thunderbird profile..."
+mkdir -p "${BACKUP_DIR}/.thunderbird"
+rsync -rlt --delete "${PROFILE_DIR}/" "${BACKUP_DIR}/.thunderbird/"
+
+echo "Thunderbird backup completed: ${BACKUP_DIR}/.thunderbird"
