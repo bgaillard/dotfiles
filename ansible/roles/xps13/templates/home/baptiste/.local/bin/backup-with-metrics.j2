@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Run a local backup command and push its outcome to Prometheus Pushgateway.
+# Metrics are identified only by application and bucket; no host identity is added.
+
+set -u
+export LC_ALL=C
+
+PUSHGATEWAY_URL="{{ pushgateway_url }}"
+
+usage() {
+    echo "Usage: $0 --application APPLICATION --bucket BUCKET -- COMMAND [ARG...]" >&2
+}
+
+application=""
+bucket=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+    --application)
+        if [[ $# -lt 2 ]]; then
+            usage
+            exit 64
+        fi
+        application=$2
+        shift 2
+        ;;
+    --bucket)
+        if [[ $# -lt 2 ]]; then
+            usage
+            exit 64
+        fi
+        bucket=$2
+        shift 2
+        ;;
+    --)
+        shift
+        break
+        ;;
+    *)
+        usage
+        exit 64
+        ;;
+    esac
+done
+
+if [[ -z "$application" || -z "$bucket" || $# -eq 0 ]]; then
+    usage
+    exit 64
+fi
+
+# Keep grouping-key values safe for both the URL path and Prometheus labels.
+if [[ ! "$application" =~ ^[a-zA-Z0-9._-]+$ || ! "$bucket" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+    echo "Application and bucket may contain only letters, digits, dot, underscore, and hyphen." >&2
+    exit 64
+fi
+
+backup_command=("$@")
+start_time=$(date +%s)
+start_ns=$(date +%s%N)
+
+"${backup_command[@]}"
+backup_rc=$?
+
+end_time=$(date +%s)
+end_ns=$(date +%s%N)
+elapsed_ns=$((end_ns - start_ns))
+duration_seconds=$((elapsed_ns / 1000000000))
+duration_fraction=$((elapsed_ns % 1000000000))
+printf -v duration '%d.%03d' "$duration_seconds" "$((duration_fraction / 1000000))"
+
+if ! metrics_file=$(mktemp); then
+    echo "Warning: could not create a temporary metrics file" >&2
+    exit "$backup_rc"
+fi
+trap 'rm -f "$metrics_file"' EXIT
+
+{
+    printf '%s\n' \
+        '# HELP backup_last_run_timestamp_seconds Unix timestamp of the latest backup attempt.' \
+        '# TYPE backup_last_run_timestamp_seconds gauge' \
+        "backup_last_run_timestamp_seconds ${start_time}" \
+        '# HELP backup_last_exit_code Exit code of the latest backup attempt.' \
+        '# TYPE backup_last_exit_code gauge' \
+        "backup_last_exit_code ${backup_rc}" \
+        '# HELP backup_duration_seconds Duration of the latest backup attempt.' \
+        '# TYPE backup_duration_seconds gauge' \
+        "backup_duration_seconds ${duration}"
+} >"$metrics_file"
+
+# POST replaces only the supplied metric families. Omitting last-success on failure
+# preserves the previous successful timestamp in the Pushgateway group.
+if ((backup_rc == 0)); then
+    printf '%s\n' \
+        '# HELP backup_last_success_timestamp_seconds Unix timestamp of the latest successful backup.' \
+        '# TYPE backup_last_success_timestamp_seconds gauge' \
+        "backup_last_success_timestamp_seconds ${end_time}" >>"$metrics_file"
+fi
+
+push_url="${PUSHGATEWAY_URL%/}/metrics/job/backup/application/${application}/bucket/${bucket}"
+if ! curl \
+    --fail \
+    --show-error \
+    --silent \
+    --connect-timeout 5 \
+    --max-time 15 \
+    --request POST \
+    --data-binary "@${metrics_file}" \
+    "$push_url"; then
+    echo "Warning: failed to push backup metrics to ${push_url}" >&2
+fi
+
+exit "$backup_rc"

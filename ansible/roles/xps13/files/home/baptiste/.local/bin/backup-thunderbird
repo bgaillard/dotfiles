@@ -51,6 +51,9 @@ fi
 
 echo "Synchronizing the Thunderbird profile..."
 mkdir -p "${BACKUP_DIR}/.thunderbird"
-rsync -rlt --delete "${PROFILE_DIR}/" "${BACKUP_DIR}/.thunderbird/"
+# CIFS cannot create Thunderbird's lock symlinks; exclude volatile lock files.
+rsync -rlt --delete \
+    --exclude='lock' --exclude='.parentlock' --delete-excluded \
+    "${PROFILE_DIR}/" "${BACKUP_DIR}/.thunderbird/"
 
 echo "Thunderbird backup completed: ${BACKUP_DIR}/.thunderbird"

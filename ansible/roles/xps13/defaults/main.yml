@@ -17,3 +17,6 @@ backups_smb_share: "{{ lookup('community.hashi_vault.hashi_vault', 'secret=kv/da
 backups_smb_username: "{{ lookup('community.hashi_vault.hashi_vault', 'secret=kv/data/servers/smb:username') }}"
 backups_smb_password: "{{ lookup('community.hashi_vault.hashi_vault', 'secret=kv/data/servers/smb:password') }}"
 backups_smb_version: "{{ lookup('community.hashi_vault.hashi_vault', 'secret=kv/data/servers/smb:version') }}"
+
+# Private Pushgateway endpoint used by local backup jobs to push metrics.
+pushgateway_url: "http://{{ lookup('community.hashi_vault.hashi_vault', 'secret=kv/data/servers/beelink:ip_address') }}:9091"
